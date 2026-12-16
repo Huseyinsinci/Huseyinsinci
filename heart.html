@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="google" content="notranslate">
+<title>for you ♥</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050306; overflow: hidden; }
+  body { font-family: "JetBrains Mono", Menlo, Consolas, monospace; color: #ffd6e0; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- boot terminal ---------- */
+  #boot {
+    position: fixed; inset: 0; display: grid; place-items: center; z-index: 2;
+    background: #050306; transition: opacity .45s, filter .45s;
+  }
+  #boot.gone { opacity: 0; filter: blur(8px); pointer-events: none; }
+  .term { width: min(88vw, 54ch); font-size: clamp(11px, 1.75vh, 18px); line-height: 1.9; }
+  .term p { margin: 0; white-space: pre-wrap; min-height: 1.9em; }
+  .dim { color: #8a5a68; }
+  .ok  { color: #ff4f7d; }
+  .hi  { color: #fff4f7; }
+  .caret::after { content: "▌"; color: #ff2d55; animation: blink .9s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #decrypt {
+    margin-top: 2em; padding: .95em 2em; border: 0; border-radius: 10px; cursor: pointer;
+    font-family: inherit; font-weight: 700; font-size: 1em; letter-spacing: 3px; color: #fff;
+    background: #ff2d55; box-shadow: 0 0 40px #ff2d5566;
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+    transition: opacity .4s, transform .15s, background .15s;
+  }
+  #decrypt.show { opacity: 1; transform: none; pointer-events: auto; }
+  #decrypt:hover { background: #ff4f73; }
+  #decrypt:active { transform: scale(.97); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="boot">
+  <div class="term">
+    <div id="lines"></div>
+    <button id="decrypt">DECRYPT ♥</button>
+  </div>
+</div>
+
+<script>
+/* ======================= kişiselleştir ======================= */
+const NAME      = "Zeynep Melek";                          // alıcı
+const MSG       = "I LOVE YOU ZEYNEP MELEK ";              // kalbi oluşturan yazı
+const TITLE     = "Love you.";                             // üstteki büyük yazı
+const DECRYPTED = "> message decrypted: I love you.";      // kalbin altındaki satır
+/* ============================================================ */
+
+const BOOT = [
+  [["dim", "> initializing love.exe"]],
+  [["dim", "> establishing secure channel ....... "], ["ok", "ok"]],
+  [["dim", "> scanning inbox ........... "], ["hi", "1 encrypted message"]],
+  [["dim", "> recipient: "], ["hi", NAME]],
+  [["dim", "> cipher: "], ["ok", "AES-256-♥"]],
+  [["dim", "> ready. press decrypt."]],
+];
+
+/* ---------- boot terminal: harf harf yaz ---------- */
+const linesEl = document.getElementById("lines");
+const btn = document.getElementById("decrypt");
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function typeBoot() {
+  for (const segs of BOOT) {
+    const p = document.createElement("p");
+    p.className = "caret";
+    linesEl.appendChild(p);
+    for (const [cls, text] of segs) {
+      const span = document.createElement("span");
+      span.className = cls;
+      p.appendChild(span);
+      for (const ch of text) { span.textContent += ch; await sleep(cls === "dim" ? 18 : 40); }
+    }
+    await sleep(260);
+    p.className = "";
+  }
+  const last = document.createElement("p");
+  last.className = "caret";
+  linesEl.appendChild(last);
+  btn.classList.add("show");
+}
+typeBoot();
+
+/* ---------- kalp ---------- */
+const TIMES = { build0: 0.3, build: 5.5, title: 6.8, type: 7.8, explode: 17.0, end: 21.5 };
+const PALETTE = ["#ff2d55", "#ff5078", "#eb193c", "#ff82a0", "#ffc8d2", "#fff0f0"];
+const WEIGHTS = [0.30, 0.25, 0.20, 0.13, 0.08, 0.04];
+const NOISE = "ILOVEYOUZEYNPMK0123456789#$%&*+=<>?";
+const SPARK = "*+.'`";
+
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const layer = document.createElement("canvas"), lx = layer.getContext("2d");
+const small = document.createElement("canvas"), sx = small.getContext("2d");
+const tiny  = document.createElement("canvas"), tx = tiny.getContext("2d");
+
+let W, H, DPR, R, HCX, HCY, MID, FONT, parts = [], dust = [];
+let t = 0, started = false, exploded = false;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+const pick = s => s[(Math.random() * s.length) | 0];
+function pickColor() {
+  let r = Math.random();
+  for (let i = 0; i < WEIGHTS.length; i++) { if ((r -= WEIGHTS[i]) <= 0) return PALETTE[i]; }
+  return PALETTE[0];
+}
+function heartbeat(time) {               // çift vuruş: güm-güm ... sönme
+  const ph = time % 1.05;
+  return Math.exp(-(((ph - 0.10) / 0.05) ** 2)) + 0.6 * Math.exp(-(((ph - 0.32) / 0.06) ** 2));
+}
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  for (const c of [cv, layer]) { c.width = W * DPR; c.height = H * DPR; }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  lx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  small.width = Math.ceil(W / 4); small.height = Math.ceil(H / 4);
+  tiny.width = Math.ceil(W / 9); tiny.height = Math.ceil(H / 9);
+  for (const c of [ctx, sx, tx]) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high"; }
+  build();
+}
+
+function build() {
+  R = Math.min(W, H * 0.95) * 0.26;
+  HCX = W / 2; HCY = H * 0.53; MID = HCY - 0.125 * R;
+  const cw = Math.max(6, R / 22), chH = cw * 1.25;
+  FONT = cw * 1.25;
+  parts = [];
+  let row = 0;
+  for (let y = HCY - 1.3 * R; y < HCY + 1.05 * R; y += chH, row++) {
+    let col = 0;
+    for (let x = HCX - 1.2 * R; x < HCX + 1.2 * R; x += cw, col++) {
+      const nx = (x - HCX) / R, ny = -(y - HCY) / R;
+      if ((nx * nx + ny * ny - 1) ** 3 - nx * nx * ny ** 3 > 0) continue;
+      const ch = MSG[(col + row * 7) % MSG.length];
+      if (ch === " ") continue;
+      parts.push({ tx: x, ty: y, ch, col: pickColor(), br: rand(0.55, 1) });
+    }
+  }
+  let ymin = Infinity, ymax = -Infinity;
+  for (const p of parts) { ymin = Math.min(ymin, p.ty); ymax = Math.max(ymax, p.ty); }
+  for (const p of parts) {
+    const fb = (ymax - p.ty) / (ymax - ymin);          // 0 = en alt: önce o oturur
+    p.fd = rand(0.9, 1.7);
+    p.ta = TIMES.build0 + p.fd + TIMES.build * fb ** 0.95 + rand(0, 0.5);
+    p.sx = p.tx + gauss() * R * 0.37;
+    p.sy = H + rand(10, R * 0.8);
+    p.wob = rand(8, 30); p.ph = rand(0, 6.28);
+    p.x = p.sx; p.y = p.sy;
+  }
+  dust = Array.from({ length: 80 }, () => ({ x: rand(0, W), y: rand(0, H), v: rand(6, 22) }));
+  exploded = false;
+}
+
+function explode() {
+  for (const p of parts) {
+    const a = Math.atan2(p.y - MID, p.x - HCX) + gauss() * 0.7;
+    const s = rand(120, 700) * (R / 190);
+    p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s - 90;
+    p.life = rand(1.0, 3.2); p.age = 0;
+  }
+  exploded = true;
+}
+
+function fade(start, dur) {
+  let k = Math.min(1, Math.max(0, (t - start) / dur));
+  if (t > TIMES.explode) k *= Math.max(0, 1 - (t - TIMES.explode) / 0.8);
+  return k;
+}
+
+function frame(dt) {
+  const beatOn = t > TIMES.build0 + TIMES.build + 1.5 && t < TIMES.explode;
+  const beat = beatOn ? heartbeat(t) : 0;
+
+  // arka plan (atışla birlikte hafifçe kızarır)
+  ctx.globalCompositeOperation = "source-over";
+  const g = ctx.createRadialGradient(W / 2, H * 0.52, 0, W / 2, H * 0.52, Math.max(W, H) * 0.65);
+  g.addColorStop(0, `rgb(${58 + 40 * beat},${10 + 4 * beat},${30 + 10 * beat})`);
+  g.addColorStop(1, "#050306");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  lx.setTransform(1, 0, 0, 1, 0, 0);
+  lx.clearRect(0, 0, layer.width, layer.height);
+  lx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  lx.globalCompositeOperation = "lighter";
+
+  // toz
+  lx.fillStyle = "#ff6f91";
+  for (const d of dust) {
+    d.y -= d.v * dt; if (d.y < -5) { d.y = H + 5; d.x = rand(0, W); }
+    lx.globalAlpha = 0.25; lx.fillRect(d.x, d.y, 1.5, 1.5);
+  }
+
+  lx.font = `700 ${FONT}px "JetBrains Mono", Menlo, Consolas, monospace`;
+  lx.textAlign = "center"; lx.textBaseline = "middle";
+
+  if (started && t < TIMES.explode) {
+    const s = 1 + 0.06 * beat;
+    lx.lineWidth = 1;
+    for (const p of parts) {
+      const pr = Math.min(1, Math.max(0, (t - (p.ta - p.fd)) / p.fd));
+      if (pr <= 0) continue;
+      const e = 1 - (1 - pr) ** 3;
+      let x = p.sx + (p.tx - p.sx) * e + p.wob * Math.sin(t * 3 + p.ph) * (1 - e);
+      let y = p.sy + (p.ty - p.sy) * e;
+      if (pr >= 1) {
+        if (beatOn) { x = HCX + (x - HCX) * s; y = MID + (y - MID) * s; }
+        const settled = t - p.ta > 0.35;
+        // atışta parlar, aralarda söner
+        const glow = beatOn ? 0.42 + 0.58 * Math.min(1, beat) : 0.95;
+        lx.globalAlpha = p.br * glow * rand(0.82, 1);
+        lx.fillStyle = p.col;
+        lx.fillText(settled ? p.ch : pick(NOISE), x, y);
+      } else {                                         // uçan harf + kuyruk
+        lx.globalAlpha = 0.35;
+        lx.strokeStyle = "#ff3c64";
+        lx.beginPath(); lx.moveTo(x, y + FONT * 0.4); lx.lineTo(x, y + FONT * 1.8); lx.stroke();
+        lx.globalAlpha = 1;
+        lx.fillStyle = "#ffc8d2";
+        lx.fillText(pick(NOISE), x, y);
+      }
+      p.x = x; p.y = y;
+    }
+  } else if (started) {
+    if (!exploded) explode();
+    const age = t - TIMES.explode;
+    if (age < 0.5) {                                   // yumuşak ışık patlaması
+      const k = (1 - age / 0.5) ** 2, rad = R * (0.3 + 2.2 * age);
+      const fg = lx.createRadialGradient(HCX, MID, 0, HCX, MID, rad);
+      fg.addColorStop(0, `rgba(255,190,210,${0.9 * k})`);
+      fg.addColorStop(1, "rgba(255,40,90,0)");
+      lx.globalAlpha = 1; lx.fillStyle = fg;
+      lx.beginPath(); lx.arc(HCX, MID, rad, 0, 7); lx.fill();
+    }
+    const drag = Math.pow(0.985, dt * 60);
+    lx.lineWidth = 1.6;
+    for (const p of parts) {
+      p.age += dt;
+      const f = 1 - p.age / p.life;
+      if (f <= 0) continue;
+      p.vx *= drag; p.vy = p.vy * drag + 150 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      const c = f > 0.75 ? PALETTE[5] : f > 0.45 ? PALETTE[3] : PALETTE[0];
+      lx.globalAlpha = f ** 1.3;
+      lx.strokeStyle = c;
+      lx.beginPath(); lx.moveTo(p.x, p.y); lx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); lx.stroke();
+      lx.fillStyle = c;
+      lx.fillText(f > 0.6 ? p.ch : pick(SPARK), p.x, p.y);
+    }
+  }
+
+  // başlık + çözülen mesaj
+  if (started) {
+    let k = fade(TIMES.title, 1.2);
+    if (k > 0) {
+      lx.globalAlpha = k;
+      lx.fillStyle = "#ffeed6";
+      lx.font = `${R * 0.42}px Georgia, "Times New Roman", serif`;
+      lx.fillText(TITLE, W / 2, HCY - 1.3 * R - R * 0.38);
+    }
+    k = fade(TIMES.type, 0.3);
+    if (k > 0) {
+      const n = Math.floor((t - TIMES.type) * 22);
+      let txt = DECRYPTED.slice(0, n);
+      if (n < DECRYPTED.length || Math.floor(t * 2.5) % 2 === 0) txt += "_";
+      lx.save();
+      lx.globalAlpha = k;
+      lx.fillStyle = "#ffaab9";
+      lx.font = `700 ${Math.max(11, R * 0.085)}px "JetBrains Mono", Menlo, Consolas, monospace`;
+      lx.textAlign = "left";
+      lx.translate(W / 2 - R * 1.05, HCY + 1.05 * R + R * 0.42);
+      lx.rotate(-0.1);
+      lx.fillText(txt, 0, 0);
+      lx.restore();
+    }
+  }
+  lx.globalAlpha = 1;
+
+  // parıltı: küçült-büyüt bulanıklığı, toplamalı karışım
+  sx.clearRect(0, 0, small.width, small.height);
+  sx.drawImage(layer, 0, 0, small.width, small.height);
+  tx.clearRect(0, 0, tiny.width, tiny.height);
+  tx.drawImage(small, 0, 0, tiny.width, tiny.height);   // iki adımda küçült: daha yumuşak
+  ctx.globalCompositeOperation = "lighter";
+  ctx.imageSmoothingEnabled = true;
+  ctx.globalAlpha = 0.9 + 0.6 * beat;
+  ctx.drawImage(tiny, 0, 0, W, H);
+  ctx.drawImage(tiny, 0, 0, W, H);
+  ctx.globalAlpha = 1;
+  ctx.drawImage(small, 0, 0, W, H);
+  ctx.drawImage(layer, 0, 0, W, H);
+  ctx.globalCompositeOperation = "source-over";
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (started) {
+    t += dt;
+    if (t > TIMES.end) { t = 0; build(); }
+  }
+  frame(dt);
+  requestAnimationFrame(loop);
+}
+
+btn.addEventListener("click", () => {
+  document.getElementById("boot").classList.add("gone");
+  t = 0; build(); started = true;
+});
+// kalp atarken dokunursan patlar
+cv.addEventListener("click", () => {
+  if (started && t > TIMES.build0 + TIMES.build + 1.5 && t < TIMES.explode) t = TIMES.explode;
+});
+addEventListener("resize", resize);
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
